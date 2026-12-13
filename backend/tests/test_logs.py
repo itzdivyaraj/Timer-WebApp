@@ -40,7 +40,7 @@ def test_date_and_minutes_validation(client: TestClient) -> None:
     )
 
 
-def test_additive_submit_and_24h_cap(client: TestClient) -> None:
+def test_duplicate_date_conflict_and_overwrite(client: TestClient) -> None:
     login_as(client, "alice", "alice-pass")
 
     first = client.post("/api/logs", json={"date": "10-12-2026", "minutes": 90})
@@ -48,15 +48,22 @@ def test_additive_submit_and_24h_cap(client: TestClient) -> None:
     assert first.json()["minutes"] == 90
     assert first.json()["month_label"] == "Dec 26"
 
-    second = client.post("/api/logs", json={"date": "10-12-2026", "minutes": 180})
-    assert second.status_code == 200
-    assert second.json()["minutes"] == 270
-    assert second.json()["id"] == first.json()["id"]
+    # Duplicate submit with overwrite=False (default) returns 409 without modifying DB
+    conflict = client.post("/api/logs", json={"date": "10-12-2026", "minutes": 180})
+    assert conflict.status_code == 409
+    assert conflict.json() == {
+        "detail": "An entry already exists for this date.",
+        "existing_minutes": 90,
+    }
 
-    # Exceeding 1440 minutes (24h) must fail with exact error message
-    over_cap = client.post("/api/logs", json={"date": "10-12-2026", "minutes": 1200})
-    assert over_cap.status_code == 400
-    assert over_cap.json()["detail"] == "Total work for this date cannot exceed 24 hours."
+    # Explicit overwrite=True replaces existing minutes
+    overwritten = client.post(
+        "/api/logs",
+        json={"date": "10-12-2026", "minutes": 180, "overwrite": True},
+    )
+    assert overwritten.status_code == 200
+    assert overwritten.json()["minutes"] == 180
+    assert overwritten.json()["id"] == first.json()["id"]
 
 
 def test_history_grouping_edit_delete_and_user_isolation(client: TestClient) -> None:

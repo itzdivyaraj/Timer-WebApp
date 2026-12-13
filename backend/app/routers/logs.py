@@ -1,6 +1,7 @@
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user
@@ -54,13 +55,15 @@ def create_or_add_work_log(
     )
 
     if existing is not None:
-        new_total = existing.minutes + payload.minutes
-        if new_total > 1440:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Total work for this date cannot exceed 24 hours.",
+        if not payload.overwrite:
+            return JSONResponse(
+                status_code=status.HTTP_409_CONFLICT,
+                content={
+                    "detail": "An entry already exists for this date.",
+                    "existing_minutes": existing.minutes,
+                },
             )
-        existing.minutes = new_total
+        existing.minutes = payload.minutes
         log = existing
     else:
         log = WorkLog(

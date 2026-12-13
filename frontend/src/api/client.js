@@ -22,10 +22,11 @@ export function subscribeColdStart(listener) {
 }
 
 export class ApiError extends Error {
-  constructor(message, status) {
+  constructor(message, status, data = null) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.data = data;
   }
 }
 
@@ -72,7 +73,7 @@ async function request(path, options = {}) {
 
     if (!response.ok) {
       const message = extractErrorMessage(data, `Request failed (${response.status})`);
-      throw new ApiError(message, response.status);
+      throw new ApiError(message, response.status, data);
     }
 
     return data;
@@ -98,10 +99,10 @@ export const api = {
       body: JSON.stringify({ username, password }),
     }),
   logout: () => request("/api/auth/logout", { method: "POST" }),
-  submitWorkLog: (date, minutes) =>
+  submitWorkLog: (date, minutes, overwrite = false) =>
     request("/api/logs", {
       method: "POST",
-      body: JSON.stringify({ date, minutes }),
+      body: JSON.stringify({ date, minutes, overwrite }),
     }),
   getHistory: () => request("/api/logs/history", { method: "GET" }),
   updateWorkLog: (logId, minutes) =>

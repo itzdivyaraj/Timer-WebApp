@@ -10,11 +10,13 @@ export default function SubmitModal({
 }) {
   const [dateInput, setDateInput] = useState("");
   const [error, setError] = useState("");
+  const [conflictPrompt, setConflictPrompt] = useState(null);
 
   useEffect(() => {
     if (isOpen) {
       setDateInput(getTodayDDMMYYYY());
       setError("");
+      setConflictPrompt(null);
     }
   }, [isOpen]);
 
@@ -44,9 +46,27 @@ export default function SubmitModal({
 
     setError("");
     try {
-      await onConfirm(trimmed);
+      await onConfirm(trimmed, false);
     } catch (err) {
+      if (err.status === 409) {
+        setConflictPrompt({
+          date: trimmed,
+          existingMinutes: err.data?.existing_minutes ?? 0,
+        });
+        return;
+      }
       setError(err.message || "Failed to save work log.");
+    }
+  }
+
+  async function handleOverwrite() {
+    if (isSubmitting || !conflictPrompt) return;
+    setError("");
+    try {
+      await onConfirm(conflictPrompt.date, true);
+    } catch (err) {
+      setConflictPrompt(null);
+      setError(err.message || "Failed to overwrite work log.");
     }
   }
 
@@ -68,67 +88,108 @@ export default function SubmitModal({
           id="submit-modal-title"
           className="text-lg font-semibold text-white"
         >
-          Submit Work Log
+          {conflictPrompt ? "Overwrite Existing Entry?" : "Submit Work Log"}
         </h2>
-        <p className="mt-1 text-sm text-neutral-400">
-          Logging{" "}
-          <span className="font-semibold tabular-nums text-[#00E676]">
-            {formatHours(pendingMinutes)}
-          </span>{" "}
-          to date:
-        </p>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          <div>
-            <label
-              htmlFor="work-date-input"
-              className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-neutral-400"
-            >
-              Date (DD-MM-YYYY)
-            </label>
-            <input
-              id="work-date-input"
-              type="text"
-              inputMode="numeric"
-              autoFocus
-              value={dateInput}
-              onChange={(e) => {
-                setDateInput(e.target.value);
-                if (error) setError("");
-              }}
-              disabled={isSubmitting}
-              placeholder="DD-MM-YYYY"
-              className="w-full rounded-xl border border-white/10 bg-[#141414] px-3.5 py-2.5 text-sm tabular-nums text-white placeholder-neutral-600 transition focus:border-[#00E676]/60 focus:outline-none disabled:opacity-60"
-            />
-          </div>
-
-          {error && (
-            <p
-              role="alert"
-              className="rounded-lg border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs text-red-300"
-            >
-              {error}
+        {conflictPrompt ? (
+          <div className="mt-3 space-y-5">
+            <p className="text-sm leading-relaxed text-neutral-300">
+              <span className="font-semibold tabular-nums text-white">
+                {conflictPrompt.date}
+              </span>{" "}
+              already has{" "}
+              <span className="font-semibold tabular-nums text-[#00E676]">
+                {formatHours(conflictPrompt.existingMinutes)}
+              </span>{" "}
+              logged. Overwrite with{" "}
+              <span className="font-semibold tabular-nums text-[#00E676]">
+                {formatHours(pendingMinutes)}
+              </span>
+              ?
             </p>
-          )}
 
-          <div className="flex items-center justify-end gap-2.5 pt-1">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSubmitting}
-              className="rounded-xl bg-[#2A2A2A] px-4 py-2 text-sm font-medium text-neutral-300 transition hover:bg-[#333333] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="rounded-xl bg-[#00E676] px-4 py-2 text-sm font-semibold text-neutral-950 transition hover:bg-[#19EE88] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isSubmitting ? "Saving..." : "Confirm & Save"}
-            </button>
+            <div className="flex items-center justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setConflictPrompt(null)}
+                disabled={isSubmitting}
+                className="rounded-xl bg-[#2A2A2A] px-4 py-2 text-sm font-medium text-neutral-300 transition hover:bg-[#333333] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleOverwrite}
+                disabled={isSubmitting}
+                className="rounded-xl bg-[#00E676] px-4 py-2 text-sm font-semibold text-neutral-950 transition hover:bg-[#19EE88] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSubmitting ? "Overwriting..." : "Overwrite"}
+              </button>
+            </div>
           </div>
-        </form>
+        ) : (
+          <>
+            <p className="mt-1 text-sm text-neutral-400">
+              Logging{" "}
+              <span className="font-semibold tabular-nums text-[#00E676]">
+                {formatHours(pendingMinutes)}
+              </span>{" "}
+              to date:
+            </p>
+
+            <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+              <div>
+                <label
+                  htmlFor="work-date-input"
+                  className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-neutral-400"
+                >
+                  Date (DD-MM-YYYY)
+                </label>
+                <input
+                  id="work-date-input"
+                  type="text"
+                  inputMode="numeric"
+                  autoFocus
+                  value={dateInput}
+                  onChange={(e) => {
+                    setDateInput(e.target.value);
+                    if (error) setError("");
+                  }}
+                  disabled={isSubmitting}
+                  placeholder="DD-MM-YYYY"
+                  className="w-full rounded-xl border border-white/10 bg-[#141414] px-3.5 py-2.5 text-sm tabular-nums text-white placeholder-neutral-600 transition focus:border-[#00E676]/60 focus:outline-none disabled:opacity-60"
+                />
+              </div>
+
+              {error && (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs text-red-300"
+                >
+                  {error}
+                </p>
+              )}
+
+              <div className="flex items-center justify-end gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  disabled={isSubmitting}
+                  className="rounded-xl bg-[#2A2A2A] px-4 py-2 text-sm font-medium text-neutral-300 transition hover:bg-[#333333] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="rounded-xl bg-[#00E676] px-4 py-2 text-sm font-semibold text-neutral-950 transition hover:bg-[#19EE88] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isSubmitting ? "Saving..." : "Confirm & Save"}
+                </button>
+              </div>
+            </form>
+          </>
+        )}
       </div>
     </div>
   );

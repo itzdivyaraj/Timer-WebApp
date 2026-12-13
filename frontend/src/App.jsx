@@ -134,11 +134,11 @@ export default function App() {
     saveStepMinutes(user.username, clamped);
   }
 
-  async function handleConfirmSubmit(dateStr) {
+  async function handleConfirmSubmit(dateStr, overwrite = false) {
     if (!user || isSubmitting || pendingMinutes <= 0) return;
     setIsSubmitting(true);
     try {
-      const saved = await api.submitWorkLog(dateStr, pendingMinutes);
+      const saved = await api.submitWorkLog(dateStr, pendingMinutes, overwrite);
       setPendingMinutes(0);
       savePendingMinutes(user.username, 0);
       setIsSubmitModalOpen(false);

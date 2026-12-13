@@ -35,6 +35,7 @@ class UserResponse(BaseModel):
 class CreateWorkLogRequest(BaseModel):
     date: str
     minutes: int
+    overwrite: bool = False
 
     @field_validator("date")
     @classmethod

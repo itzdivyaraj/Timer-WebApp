@@ -99,6 +99,14 @@ export default function HistoryView({ onBackToTracker, onUnauthorized, onNotify 
     }
   }
 
+  const topMonth =
+    months.length > 0
+      ? months.reduce(
+          (best, month) => (month.total_minutes > best.total_minutes ? month : best),
+          months[0],
+        )
+      : null;
+
   return (
     <div className="mx-auto min-h-screen max-w-xl px-4 pt-20 pb-12">
       <div className="mb-6 flex items-center justify-between">
@@ -160,9 +168,33 @@ export default function HistoryView({ onBackToTracker, onUnauthorized, onNotify 
         </div>
       ) : (
         <div className="space-y-4">
+          {topMonth && (
+            <div className="flex items-center justify-between rounded-2xl border border-white/[0.07] bg-[#1E1E1E] px-5 py-4 shadow-xl shadow-black/40">
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wider text-neutral-400">
+                  Top Month
+                </p>
+                <p className="mt-0.5 text-lg font-bold text-white">
+                  {topMonth.label}
+                </p>
+              </div>
+              <span className="text-xl font-bold tabular-nums text-[#00E676]">
+                {formatHours(topMonth.total_minutes)}
+              </span>
+            </div>
+          )}
+
           {months.map((month) => {
             const isExpanded = Boolean(expandedMonths[month.month_key]);
-            return (
+            const topMonth =
+    months.length > 0
+      ? months.reduce(
+          (best, month) => (month.total_minutes > best.total_minutes ? month : best),
+          months[0],
+        )
+      : null;
+
+  return (
               <section
                 key={month.month_key}
                 className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#1E1E1E] shadow-xl shadow-black/40"
@@ -203,7 +235,15 @@ export default function HistoryView({ onBackToTracker, onUnauthorized, onNotify 
                       const isConfirmingDelete = confirmDeleteId === day.id;
                       const isBusy = busyLogId === day.id;
 
-                      return (
+                      const topMonth =
+    months.length > 0
+      ? months.reduce(
+          (best, month) => (month.total_minutes > best.total_minutes ? month : best),
+          months[0],
+        )
+      : null;
+
+  return (
                         <div
                           key={day.id}
                           className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
