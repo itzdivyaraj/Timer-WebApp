@@ -65,6 +65,21 @@ def test_duplicate_date_conflict_and_overwrite(client: TestClient) -> None:
     assert overwritten.json()["minutes"] == 180
     assert overwritten.json()["id"] == first.json()["id"]
 
+    # Subsequent submit on the same date must prompt 409 again (never auto-add)
+    second_conflict = client.post("/api/logs", json={"date": "10-12-2026", "minutes": 60})
+    assert second_conflict.status_code == 409
+    assert second_conflict.json() == {
+        "detail": "An entry already exists for this date.",
+        "existing_minutes": 180,
+    }
+
+    second_overwrite = client.post(
+        "/api/logs",
+        json={"date": "10-12-2026", "minutes": 60, "overwrite": True},
+    )
+    assert second_overwrite.status_code == 200
+    assert second_overwrite.json()["minutes"] == 60
+
 
 def test_history_grouping_edit_delete_and_user_isolation(client: TestClient) -> None:
     # Alice logs work in Nov and Dec 2026

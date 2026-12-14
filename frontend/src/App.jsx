@@ -142,7 +142,11 @@ export default function App() {
       setPendingMinutes(0);
       savePendingMinutes(user.username, 0);
       setIsSubmitModalOpen(false);
-      showToast(`Saved to ${saved.date} (added to ${saved.month_label})`);
+      showToast(
+        overwrite
+          ? `Overwrote ${saved.date} (${saved.month_label})`
+          : `Saved to ${saved.date} (added to ${saved.month_label})`,
+      );
     } catch (err) {
       if (err.status === 401) {
         handleUnauthorized();
